@@ -1,33 +1,33 @@
-# prod
-dist/
 
-# dev
-.yarn/
-!.yarn/releases
-.vscode/*
-!.vscode/launch.json
+!.env.example
 !.vscode/*.code-snippets
-.idea/workspace.xml
-.idea/usage.statistics.xml
-.idea/shelf
-
+!.vscode/launch.json
+!.yarn/releases
 # deps
-node_modules/
-.wrangler
-
+# dev
 # env
-.env
-.env.production
-.dev.vars
-
 # logs
-logs/
+# misc
+# prod
 *.log
+.DS_Store
+.dev.vars
+.env
+.env.*
+.env.production
+.idea/shelf
+.idea/usage.statistics.xml
+.idea/workspace.xml
+.pm2/
+.vscode/*
+.wrangler
+.wrangler/
+.yarn/
+dist/
+lerna-debug.log*
+logs/
+node_modules/
 npm-debug.log*
+pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
-
-# misc
-.DS_Store
