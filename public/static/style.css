@@ -1,1 +1,4 @@
-h1 { font-family: Arial, Helvetica, sans-serif; }
+:root { color-scheme: light dark; }
+body { font-family: system-ui, sans-serif; line-height: 1.5; margin: 0; padding: 2rem 1rem; }
+main { max-width: 42rem; margin: 0 auto; }
+code { background: rgba(127,127,127,.2); padding: .1em .35em; border-radius: .25em; }

@@ -1,0 +1,23 @@
+name: CI
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Model output is up to date
+        run: |
+          npx tsx scripts/model.ts > /tmp/model.md
+          # body of the generated doc must match a fresh run (header lines excluded)
+          tail -n +6 docs/data/model-output.md | diff - /tmp/model.md
