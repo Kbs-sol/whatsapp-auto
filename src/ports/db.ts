@@ -23,8 +23,17 @@ export interface Statement {
   params?: SqlValue[]
 }
 
+export interface DbStats {
+  rowsRead: number
+  rowsWritten: number
+  /** database size in bytes as last reported by the engine (D1: meta.size_after) */
+  sizeBytes: number
+}
+
 export interface Db {
   readonly dialect: 'sqlite' | 'postgres'
+  /** Optional engine counters, used by the usage monitor. */
+  stats?(): DbStats
   query(sql: string, params?: SqlValue[]): Promise<QueryResult>
   /** Run statements atomically (one transaction / one D1 batch). */
   batch(statements: Statement[]): Promise<QueryResult[]>

@@ -1,8 +1,10 @@
 # whatsapp-auto
 
-Multi-tenant WhatsApp Business ordering and automation (SaaS). Phase 1 of 7: research and architecture decision.
+Multi-tenant WhatsApp Business ordering and automation (SaaS). Phase 2 of 7: core backend.
 
-**Status: nothing tenant-facing is built yet.** This repository currently contains the architecture decision, the cost and capacity models behind it, the database port with its adapters, and the first migration. No WhatsApp or payment integration exists yet, and there is no live deployment.
+**Status: backend only, no UI beyond a placeholder page, no live deployment.** Built and tested: signup/login/sessions, tenant isolation, RBAC, encrypted secrets, rate limiting, audit log, the WhatsApp inbound webhook (signature check, idempotent inbox, contacts/conversations/messages, delivery statuses, STOP/START opt-out), data export and erasure, archival to R2, and the superadmin usage report with 70%/90% alerts.
+
+**Not built yet:** sending messages, Embedded Signup, templates, flows, catalog, orders, Razorpay/EaseBuzz, billing, dashboards, onboarding wizard. Nothing calls Meta yet, so a WhatsApp connection can be stored but never reaches `connected`. Tests run on SQLite and Postgres (PGlite); nothing has run against a real D1 binding yet.
 
 ## Decision in one paragraph
 
@@ -16,6 +18,8 @@ Cloudflare Workers (Hono) + D1 + R2 behind a database port, chosen from nine sta
 - [Meta cost model (India, INR)](docs/architecture/meta-cost-model.md)
 - [Scaling playbook](docs/architecture/scaling-playbook.md)
 - [Generated model output](docs/data/model-output.md)
+- [ADR 0002: core backend design](docs/adr/0002-core-backend.md), including accepted risks (PBKDF2 at 100k iterations)
+- [API reference](docs/api/reference.md)
 - [Manual steps that need you](docs/manual-steps.md)
 
 ## Develop
@@ -30,6 +34,8 @@ Node 22+ (tests use the built-in `node:sqlite`).
 
 ## Layout
 
+- `src/app.tsx`: app factory (`createApp(makeDb)`), the seam tests use to run the same app on SQLite or Postgres
+- `src/routes/`, `src/services/`, `src/middleware.ts`: HTTP layer, business logic, auth/tenant/rate-limit middleware
 - `src/ports/db.ts`: the database interface all app SQL is written against
 - `src/adapters/d1.ts`: Cloudflare D1 adapter (counts rows read/written for the usage monitor)
 - `migrations/`: portable SQL, run unchanged on SQLite and Postgres

@@ -1,4 +1,4 @@
-import type { Db, QueryResult, SqlValue, Statement } from '../ports/db'
+import type { Db, DbStats, QueryResult, SqlValue, Statement } from '../ports/db'
 
 /** Cloudflare D1 implementation of the Db port. */
 export class D1Db implements Db {
@@ -6,11 +6,17 @@ export class D1Db implements Db {
   /** rows read/written as reported by D1 for this isolate; feeds the free-tier usage monitor. */
   public rowsRead = 0
   public rowsWritten = 0
+  public sizeBytes = 0
 
   constructor(private readonly d1: D1Database) {}
 
-  private track(meta: { rows_read?: number; rows_written?: number } | undefined) {
+  stats(): DbStats {
+    return { rowsRead: this.rowsRead, rowsWritten: this.rowsWritten, sizeBytes: this.sizeBytes }
+  }
+
+  private track(meta: { rows_read?: number; rows_written?: number; size_after?: number } | undefined) {
     if (!meta) return
+    if (meta.size_after) this.sizeBytes = meta.size_after
     this.rowsRead += meta.rows_read ?? 0
     this.rowsWritten += meta.rows_written ?? 0
   }

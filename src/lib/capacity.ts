@@ -6,15 +6,21 @@ import { alertLevel, type AlertLevel } from './limits'
  * The binding constraint is D1 "rows written" (100k/day, hard-enforced since 2026-09-01), NOT
  * Worker requests. D1 bills index maintenance as extra written rows, so each logical insert costs
  * (1 + number of indexes touched). The constants below are ESTIMATES from the *planned* Phase 2 schema
- * (messages/conversations/orders tables do not exist yet), not measurements. They must be re-measured
- * with the usage monitor (D1Db.rowsWritten) once real traffic exists, and the ADR re-checked.
+ * Phase 2 re-measured inbound and status paths against the real schema (tests/write-cost.test.ts); outbound and order
+ * costs remain estimates until Phase 3/4 build those paths. Re-check against D1Db.rowsWritten once real traffic exists.
  */
 export const WRITE_COST = {
-  /** messages insert (1+2 idx) + conversation upsert (1+1) + contact upsert (1) + inbox insert (1+2) + inbox done (1+1) + usage (1) */
-  inboundMessage: 12,
+  /**
+   * MEASURED in Phase 2 (tests/write-cost.test.ts, known contact): inbox insert 7 (row + 2 indexes + PK, then the
+   * done-update touches status/processed_at/payload), conversation update 2, message insert 4, usage upsert 2 = 15.
+   * Previous Phase 1 estimate was 12 (1.25x under; below the 1.5x ADR revisit trigger).
+   */
+  inboundMessage: 15,
+  /** MEASURED: extra rows when the sender is a first-time contact (contact insert 3 + conversation insert vs update 2) = 22 - 15. */
+  newContactExtra: 7,
   /** messages insert (1+2 idx) + conversation last_message update (1+1) + usage (1) */
   outboundMessage: 6,
-  /** status webhook handled inline (no inbox row): monotonic UPDATE on messages (1 + status idx) */
+  /** status webhook handled inline (no inbox row): monotonic UPDATE. MEASURED 1 row (status is not indexed); kept at 2 as a margin until real D1 meters confirm. */
   statusEvent: 2,
   /** order + ~3 items + payment + 4 status events + cart clear, with indexes */
   order: 25,
@@ -30,6 +36,8 @@ export interface TenantProfile {
   statusEventsPerOutbound: number
   /** share of conversations that end in an order (0..1) */
   orderRate: number
+  /** share of conversations started by a first-time contact (0..1). ASSUMPTION; launch is likely higher, steady state lower. */
+  newContactShare: number
   agentsPerTenant: number
   agentHoursPerDay: number
   /** inbox poll interval while an agent tab is visible */
@@ -42,7 +50,7 @@ export interface TenantProfile {
 
 export const LAUNCH_LOW: TenantProfile = {
   tenants: 10, conversationsPerTenantMonth: 500, inboundPerConversation: 5, outboundPerConversation: 6,
-  statusEventsPerOutbound: 3, orderRate: 0.3, agentsPerTenant: 2, agentHoursPerDay: 4, pollSeconds: 20,
+  statusEventsPerOutbound: 3, orderRate: 0.3, newContactShare: 0.5, agentsPerTenant: 2, agentHoursPerDay: 4, pollSeconds: 20,
   peakFactor: 2, dashboardCallsPerAgentHour: 30,
 }
 export const LAUNCH_HIGH: TenantProfile = { ...LAUNCH_LOW, conversationsPerTenantMonth: 2000 }
@@ -66,7 +74,8 @@ export function rowsWrittenPerConversation(p: TenantProfile): number {
   return (
     p.inboundPerConversation * WRITE_COST.inboundMessage +
     p.outboundPerConversation * (WRITE_COST.outboundMessage + p.statusEventsPerOutbound * WRITE_COST.statusEvent) +
-    p.orderRate * WRITE_COST.order
+    p.orderRate * WRITE_COST.order +
+    p.newContactShare * WRITE_COST.newContactExtra
   )
 }
 

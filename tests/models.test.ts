@@ -32,8 +32,8 @@ describe('capacity model', () => {
     expect(b / a).toBeCloseTo(4, 5)
   })
 
-  it('per-conversation write cost is what the docs say (~140 rows: 5*12 + 6*(6+3*2) + 0.3*25 = 139.5)', () => {
-    expect(rowsWrittenPerConversation(LAUNCH_LOW)).toBe(139.5)
+  it('per-conversation write cost is what the docs say (158 rows: 5*15 + 6*(6+3*2) + 0.3*25 + 0.5*7 = 158)', () => {
+    expect(rowsWrittenPerConversation(LAUNCH_LOW)).toBe(158)
   })
 })
 
