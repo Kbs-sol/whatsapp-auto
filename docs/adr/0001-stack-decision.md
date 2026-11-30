@@ -31,11 +31,12 @@ The decisive facts, each sourced in [free-tier-limits.md](../architecture/free-t
 ## What this decision costs us (read this)
 
 1. **The free tier does not cover the top of the target range.** The binding limit is D1 *rows written*, 100,000/day, hard-enforced as failing queries since 2026-09-01, not Worker requests. Modelled at 10 tenants and a 2x peak day:
-   - 500 conv/tenant/month: about 47% of the daily write limit. Fits.
-   - 2,000 conv/tenant/month: about 186%. **Does not fit.** The free tier supports roughly 1,075 conv/tenant/month at that peak factor.
+   - 500 conv/tenant/month: about 53% of the daily write limit. Fits.
+   - 2,000 conv/tenant/month: about 211%. **Does not fit.** The free tier supports roughly 950 conv/tenant/month at that peak factor.
+   (These figures were revised in Phase 2 after measuring the real schema: 158 rows written per conversation, up from the 140 estimated in Phase 1. See the addendum below.)
    So "$0 at launch" is true for the low half of the range only. Above it the cost is $5/month (Workers Paid), not a re-architecture.
 2. **Storage.** Free D1 caps a single database at 500 MB. At the low end that is about 9 months without archival; at the high end about 2 months, and even 90-day retention (about 660 MB) exceeds it. Phase 2 therefore builds message archival to R2 with a configurable retention window.
-3. **The write-cost constants are estimates** from the planned schema, not measurements (the message and order tables do not exist yet). `D1Db` already counts `rows_written`; Phase 2 re-measures and this ADR is revisited if the real number is more than 1.5x the estimate.
+3. **The write-cost constants were estimates** in Phase 1. Phase 2 measured the inbound and status paths against the real schema; see the addendum. Outbound-send and order costs are still estimates until Phases 3 and 4 build them.
 4. **Lock-in is reduced, not removed.** Workers runtime APIs, R2, and D1 batch semantics are Cloudflare-specific. Postgres portability is proven for SQL only; moving off Workers entirely would still need an HTTP-server entrypoint (Hono makes that small).
 
 ## Alternatives considered
@@ -54,3 +55,20 @@ The decisive facts, each sourced in [free-tier-limits.md](../architecture/free-t
 - Phase 2: schema, auth, RBAC, tenant scoping, HMAC-verified webhook ingest, secret encryption, archival job, usage counters. Re-measure write cost.
 - Phase 4: superadmin usage monitor reads `usage_daily`, `D1Db` counters and the Cloudflare GraphQL analytics API where a token is supplied; alerts at 70% / 90% (`src/lib/limits.ts`).
 - Revisit this ADR when any trigger in [scaling-playbook.md](../architecture/scaling-playbook.md) fires.
+
+
+## Addendum (Phase 2): write-cost re-measurement
+
+The 1.5x revisit trigger was checked in Phase 2 with `tests/write-cost.test.ts`, which counts rows written per statement the way D1 bills them (one row plus one per index entry maintained).
+
+| Path | Phase 1 estimate | Measured | Ratio |
+|---|---|---|---|
+| Inbound message, known contact | 12 | 15 | 1.25x |
+| Inbound message, first-time contact | not modelled | 22 | extra 7 rows, now modelled via `newContactShare` |
+| Status webhook (sent / delivered / read) | 2 | 3 / 1 / 1 | within estimate |
+
+Result: **under the 1.5x trigger, so the stack decision stands.** The per-conversation cost rose from 140 to 158 rows (the `newContactShare` assumption of 0.5 is the largest single term and is itself an assumption). The ceiling is about 633 conversations per day platform-wide at the free tier, which is the binding constraint, not Worker requests.
+
+Caveats, stated plainly:
+- This is a model of D1's billing rule applied to SQLite, not Cloudflare's own meter. The authoritative number comes from `D1Db.rowsWritten`, now surfaced on the superadmin usage report.
+- The biggest single cost is the `webhook_inbox` row (7 of 15 rows). It buys durability and idempotency. If the write budget gets tight before Workers Paid, the first lever is to skip the inbox for single-message payloads and process inline, accepting weaker retry guarantees. That trade-off is recorded in ADR-0002.

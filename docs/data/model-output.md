@@ -7,10 +7,10 @@ Generated: 2026-11-28 (inputs verified the same day)
 
 | Profile | conv/tenant/mo | rows written/conv | D1 writes/day (peak) | % of 100k | Worker req/day (peak) | % of 100k |
 |---|---|---|---|---|---|---|
-| low | 500 | 140 | 46500 | 47% (ok) | 25467 | 25% (ok) |
-| high | 2000 | 140 | 186000 | 186% (exceeded) | 51467 | 51% (ok) |
+| low | 500 | 158 | 52667 | 53% (ok) | 25467 | 25% (ok) |
+| high | 2000 | 158 | 210667 | 211% (exceeded) | 51467 | 51% (ok) |
 
-D1 write ceiling: 717 conversations/day platform-wide (~21505/month) before the free tier rejects writes.
+D1 write ceiling: 633 conversations/day platform-wide (~18987/month) before the free tier rejects writes.
 
 ## Meta cost per tenant per month (INR, Oct-2026 rate card, India recipients)
 
